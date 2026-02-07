@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flashcards: Inclusión y Tecnología PR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* Palette: "Energetic & Playful"
+           Magenta: #ff006e
+           Electric Blue: #3a86ff
+           Lime: #8338ec
+           Yellow: #ffbe0b
+        */
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #f8f7ff;
+            perspective: 1000px;
+        }
+
+        .flashcard-inner {
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+
+        .flashcard-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .flashcard-front, .flashcard-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            text-align: center;
+            border-radius: 1.5rem;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        }
+
+        .flashcard-back {
+            transform: rotateY(180deg);
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 250px;
+            height: 250px;
+            margin: 0 auto;
+        }
+
+        .btn-action {
+            transition: all 0.2s;
+        }
+        .btn-action:active {
+            transform: scale(0.9);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="p-6 bg-white border-b border-gray-100 shadow-sm">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-black text-blue-600">MÁSTER FLASHCARDS</h1>
+                <p class="text-xs font-bold text-gray-400 tracking-widest uppercase">Capacitación Diferenciada PR</p>
+            </div>
+            <div id="progress-text" class="text-right">
+                <span class="text-3xl font-black text-magenta-500" id="current-score">0</span>
+                <span class="text-gray-400 font-bold">/ 10</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow flex flex-col items-center justify-center p-6 gap-12">
+        
+        <!-- Flashcard Display -->
+        <div class="relative w-full max-w-md h-80">
+            <div id="flashcard" class="flashcard-inner w-full h-full relative" onclick="flipCard()">
+                <!-- Front -->
+                <div class="flashcard-front bg-white border-4 border-blue-500">
+                    <div>
+                        <span id="card-category" class="text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-600 uppercase mb-4 inline-block">Cargando...</span>
+                        <h2 id="card-question" class="text-2xl font-bold text-gray-800">Cargando pregunta...</h2>
+                        <p class="text-gray-400 text-sm mt-6 animate-pulse">Haz clic para ver respuesta</p>
+                    </div>
+                </div>
+                <!-- Back -->
+                <div class="flashcard-back bg-blue-600 text-white border-4 border-white">
+                    <div>
+                        <h3 class="text-xs font-bold opacity-75 uppercase mb-4">Respuesta Correcta</h3>
+                        <p id="card-answer" class="text-xl font-medium leading-relaxed">Cargando respuesta...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex gap-4 w-full max-w-md">
+            <button onclick="handleResponse(false)" class="btn-action flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 py-4 rounded-2xl font-bold">REPASAR LUEGO</button>
+            <button onclick="handleResponse(true)" class="btn-action flex-1 bg-green-500 hover:bg-green-600 text-white py-4 rounded-2xl font-bold shadow-lg shadow-green-200">¡LO DOMINO!</button>
+        </div>
+
+        <!-- Dashboard Stats -->
+        <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 bg-white rounded-3xl p-8 shadow-xl items-center gap-8">
+            <div>
+                <h3 class="text-xl font-bold mb-2">Tu Progreso de Aprendizaje</h3>
+                <p class="text-gray-500 text-sm mb-6">Este gráfico muestra las áreas que has dominado hoy. El objetivo es cubrir el 100% de la normativa PR e IA.</p>
+                <div class="flex gap-4">
+                    <div class="flex items-center gap-2">
+                        <div class="w-3 h-3 bg-blue-500 rounded-full"></div>
+                        <span class="text-xs font-bold text-gray-600">Leyes PR</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-3 h-3 bg-purple-500 rounded-full"></div>
+                        <span class="text-xs font-bold text-gray-600">Autismo</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                        <span class="text-xs font-bold text-gray-600">Estrategias IA</span>
+                    </div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="progressChart"></canvas>
+            </div>
+        </div>
+    </main>
+
+    <footer class="p-6 text-center text-gray-400 text-xs">
+        © 2024 Innovación Educativa - Recursos para el Docente de Puerto Rico
+    </footer>
+
+    <script>
+        const cards = [
+            { q: "¿Cuál es la ley de PR que garantiza servicios integrales para personas con impedimentos?", a: "Ley 51 de 1996", cat: "Leyes PR" },
+            { q: "¿Qué significa 'LRE' en el contexto de educación especial?", a: "Least Restrictive Environment (Ambiente Menos Restrictivo)", cat: "Leyes Federales" },
+            { q: "Menciona una estrategia de IA para estudiantes con autismo no verbal.", a: "Uso de sistemas de comunicación aumentativa con síntesis de voz generativa.", cat: "Estrategias IA" },
+            { q: "¿Qué es el PEI?", a: "Programa Educativo Individualizado, documento legal que detalla los servicios del estudiante.", cat: "Leyes PR" },
+            { q: "Estrategia de diferenciación: ¿Qué es el 'Contenido'?", a: "Lo que el estudiante necesita aprender o cómo obtendrá acceso a la información.", cat: "Diferenciación" },
+            { q: "¿Cómo ayuda la IA en las Historias Sociales?", a: "Permite generar guiones personalizados y visuales adaptados a situaciones específicas del salón.", cat: "Estrategias IA" },
+            { q: "Dato clave del autismo: ¿Qué es la hipersensibilidad?", a: "Una respuesta intensa a estímulos sensoriales como luces o sonidos fuertes.", cat: "Autismo" },
+            { q: "¿Qué busca la Ley ADA?", a: "Prohibir la discriminación contra personas con impedimentos en todas las áreas de la vida pública.", cat: "Leyes Federales" },
+            { q: "¿Qué es el COMPU?", a: "Comité de Programación y Ubicación del Departamento de Educación de PR.", cat: "Leyes PR" },
+            { q: "Define 'Andamiaje' (Scaffolding).", a: "Soporte temporal que se brinda al estudiante para que logre una tarea que no podría hacer solo.", cat: "Diferenciación" }
+        ];
+
+        let currentIndex = 0;
+        let masteredCount = 0;
+        let masteredCats = { "Leyes PR": 0, "Autismo": 0, "Estrategias IA": 0 };
+
+        function flipCard() {
+            document.getElementById('flashcard').classList.toggle('is-flipped');
+        }
+
+        function handleResponse(isMastered) {
+            if (isMastered) {
+                masteredCount++;
+                const cat = cards[currentIndex].cat;
+                if (masteredCats.hasOwnProperty(cat)) masteredCats[cat]++;
+                updateChart();
+            }
+            
+            // Move to next card
+            document.getElementById('flashcard').classList.remove('is-flipped');
+            setTimeout(() => {
+                currentIndex = (currentIndex + 1) % cards.length;
+                loadCard();
+            }, 300);
+        }
+
+        function loadCard() {
+            const card = cards[currentIndex];
+            document.getElementById('card-question').innerText = card.q;
+            document.getElementById('card-answer').innerText = card.a;
+            document.getElementById('card-category').innerText = card.cat;
+            document.getElementById('current-score').innerText = masteredCount;
+        }
+
+        // Chart.js Progress
+        let progressChart;
+        function initChart() {
+            const ctx = document.getElementById('progressChart').getContext('2d');
+            progressChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Leyes PR', 'Autismo', 'IA/Diferenciación'],
+                    datasets: [{
+                        data: [0, 0, 0, 10], // Initially empty
+                        backgroundColor: ['#3a86ff', '#8338ec', '#ffbe0b', '#f1f1f1'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function updateChart() {
+            const total = cards.length;
+            const iaTotal = cards.filter(c => c.cat.includes("IA") || c.cat === "Diferenciación").length;
+            const prTotal = cards.filter(c => c.cat.includes("PR") || c.cat.includes("Federales")).length;
+            const autTotal = cards.filter(c => c.cat === "Autismo").length;
+
+            // Simple update for demo
+            progressChart.data.datasets[0].data = [
+                masteredCats["Leyes PR"] || 1, 
+                masteredCats["Autismo"] || 1, 
+                masteredCats["Estrategias IA"] || 1,
+                total - masteredCount
+            ];
+            progressChart.update();
+        }
+
+        window.onload = () => {
+            loadCard();
+            initChart();
+        };
+    </script>
+</body>
+</html>
